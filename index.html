@@ -123,6 +123,7 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 <dialog id="guide"><h2>SNIP//BOX <span id="release"></span></h2>
 <p>Usa Nuevo para guardar código de cualquier lenguaje. Puedes editarlo, copiarlo o marcarlo con la estrella. Los fragmentos se muestran como texto y nunca se ejecutan.</p>
 <p>Para InterSystems IRIS, selecciona «ObjectScript (IRIS)» en Lenguaje. Busca «IRIS» u «ObjectScript» para encontrar tus fragmentos. El visor resalta comandos, funciones, globales y comentarios. El fichero Markdown identifica el bloque como objectscript.</p>
+<p>La página incluye el catálogo de la última publicación. Al conectar, SnipBox comprueba los cambios en GitHub. Si falla la conexión, puedes seguir consultando los fragmentos publicados.</p>
 <p>Pulsa / para buscar en títulos, etiquetas, lenguajes y código. En el editor, Ctrl + Intro guarda el fragmento.</p>
 <p>En Pages, GitHub abre la sesión de edición. Guardar, importar, cambiar favoritos y eliminar modifican los Markdown públicos de snippets/ en main. El historial conserva versiones anteriores. No incluyas secretos. La web puede tardar unos minutos en actualizarse.</p>
 <p>Al conectar puedes elegir «Recordar en esta pestaña» para recargar o «Recordar en este navegador» para volver a entrar al abrirlo de nuevo. Usa esta última opción solo en tu perfil personal. Salir borra el token guardado. También tendrás que volver a introducirlo si caduca, lo revocas o borras los datos del sitio.</p>
@@ -147,7 +148,7 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 <div id="notice" role="status" hidden></div>
 <script>
 "use strict";
-const $=id=>document.getElementById(id), appVersion="1.1.3", key="snipbox.v1";
+const $=id=>document.getElementById(id), appVersion="1.1.4", key="snipbox.v1";
 $("version").textContent=$("release").textContent="v"+appVersion;
 // Iconos integrados para trabajar sin conexión.
 const paths={up:"M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6",down:"M12 3v13m-6-6 6 6 6-6M4 15v6h16v-6",plus:"M12 4v16M4 12h16",search:"M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",copy:"M8 8h13v13H8zM4 16H3V3h13v1",edit:"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4",trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"};
@@ -488,13 +489,27 @@ if(hosted){
     if(!sessionToken){e.stopImmediatePropagation();$("github").click()}
   },true);
   $("empty").hidden=false;$("empty").textContent="Cargando…";$("view").hidden=true;
-  // Carga primero el catálogo para que la reconexión reutilice los Markdown sin cambios.
+  // La versión publicada incluye el catálogo. Conserva la lectura externa para desarrollo.
   async function start(){
     lock(true);
+    let catalogReady=false;
     try{
-      const response=await fetch("catalog.json",{cache:"no-store"});
-      items=await response.json();render();
-    }catch{$("empty").textContent="No se pudo cargar el catálogo. Recarga la página."}
+      if($("catalog"))items=JSON.parse($("catalog").textContent);
+      else{
+        const response=await fetch("catalog.json",{cache:"no-store"});
+        if(!response.ok)throw Error("HTTP "+response.status);
+        items=await response.json();
+      }
+      if(!Array.isArray(items))throw Error("Formato de catálogo incorrecto.");
+      catalogReady=true;
+    }catch(err){
+      items=[];$("empty").textContent="Error al leer el catálogo publicado. "+err.message;
+    }
+    // Distingue un fallo del visor de los errores de lectura o autenticación.
+    if(catalogReady){
+      try{render()}
+      catch(err){$("view").hidden=true;$("empty").hidden=false;$("empty").textContent="Error al mostrar los fragmentos. "+err.message}
+    }
     // Recupera la sesión elegida y valida el acceso con GitHub antes de habilitar la edición.
     try{
       const tab=sessionStorage.getItem(sessionKey);

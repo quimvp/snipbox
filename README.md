@@ -4,7 +4,9 @@
 
 ## Edición
 
-Pulsa GitHub y crea un token de acceso específico para quimvp/snipbox con Contents en Read and write y caducidad breve. Se mantiene en memoria hasta Salir o recargar. Cada cambio, incluidos los favoritos, actualiza main. Los visitantes pueden consultar, copiar y exportar sin identificarse.
+Pulsa GitHub y crea un token de acceso específico para quimvp/snipbox con Contents en Read and write y caducidad breve. Cada cambio, incluidos los favoritos, actualiza main. Los visitantes pueden consultar, copiar y exportar sin identificarse.
+
+Marca «Recordar en esta pestaña» para reconectar al recargar. Sin marcar, el token solo permanece en memoria. Al activar la opción se guarda en sessionStorage, accesible a scripts del mismo origen en la pestaña. Usa esta opción solo en equipos de confianza. Pulsa Salir para borrar el token antes de abandonar la sesión. Restaurar pestañas puede recuperar también su almacenamiento.
 
 Para migrar una colección local, expórtala en JSON e impórtala en Pages tras comprobar que puede hacerse pública. Cada fichero se guarda por separado. Una importación interrumpida puede retomarse importando de nuevo el JSON.
 

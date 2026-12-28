@@ -32,4 +32,8 @@ function diferenciaHoras(inicio, fin, { cruzaMedianoche = true } = {}) {
     formato: `${negativo ? '-' : ''}${pad(horas)}:${pad(minutos)}:${pad(segundos)}`,
   };
 }
+
+// Ejemplos:
+console.log(diferenciaHoras('08:30', '14:15'));        // { ..., formato: '05:45:00' }
+console.log(diferenciaHoras('22:30:00', '06:15:00')); // { ..., formato: '07:45:00' }
 ```

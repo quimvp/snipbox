@@ -6,7 +6,9 @@
 
 Pulsa GitHub y crea un token de acceso específico para quimvp/snipbox con Contents en Read and write y caducidad breve. Cada cambio, incluidos los favoritos, actualiza main. Los visitantes pueden consultar, copiar y exportar sin identificarse.
 
-Marca «Recordar en esta pestaña» para reconectar al recargar. Sin marcar, el token solo permanece en memoria. Al activar la opción se guarda en sessionStorage, accesible a scripts del mismo origen en la pestaña. Usa esta opción solo en equipos de confianza. Pulsa Salir para borrar el token antes de abandonar la sesión. Restaurar pestañas puede recuperar también su almacenamiento.
+En Duración de la sesión, «No recordar» mantiene el token en memoria. «Recordar en esta pestaña» usa sessionStorage para reconectar al recargar. «Recordar en este navegador» permite reconectar tras reiniciar el navegador mediante IndexedDB y AES-GCM con una clave no exportable almacenada en el mismo perfil. Los scripts del mismo origen pueden usar esa clave. Cualquiera que use el perfil podrá editar. Activa esta opción solo en un perfil personal de confianza.
+
+Salir elimina las credenciales guardadas y avisa a las otras pestañas abiertas. Si falla la reconexión, abre GitHub y pulsa Borrar sesión guardada. El token seguirá sujeto a la caducidad y revocación en GitHub. Borrar los datos del sitio también elimina la sesión.
 
 Para migrar una colección local, expórtala en JSON e impórtala en Pages tras comprobar que puede hacerse pública. Cada fichero se guarda por separado. Una importación interrumpida puede retomarse importando de nuevo el JSON.
 

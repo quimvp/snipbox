@@ -65,7 +65,7 @@ dialog::backdrop{background:#000b}
 dialog h2{margin-top:0}
 label{display:block;margin-bottom:14px;color:var(--muted);font-size:14px}
 label input:not([type=checkbox]),textarea{display:block;width:100%;margin-top:6px;background:#040f09;color:var(--fg)}
-#remember{accent-color:var(--lit);margin:0 6px 0 0;vertical-align:middle}
+#remember{display:block;width:100%;margin-top:6px;padding:9px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line)}
 textarea{height:36dvh;resize:vertical;white-space:pre;tab-size:4;line-height:1.5}
 #notice{position:fixed;bottom:8%;background:var(--lit);color:#08210e;padding:12px 18px;max-width:90vw}
 [hidden]{display:none!important}
@@ -124,7 +124,7 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 <p>Usa Nuevo para guardar código de cualquier lenguaje. Puedes editarlo, copiarlo o marcarlo con la estrella. Los fragmentos se muestran como texto y nunca se ejecutan.</p>
 <p>Pulsa / para buscar en títulos, etiquetas, lenguajes y código. En el editor, Ctrl + Intro guarda el fragmento.</p>
 <p>En Pages, GitHub abre la sesión de edición. Guardar, importar, cambiar favoritos y eliminar modifican los Markdown públicos de snippets/ en main. El historial conserva versiones anteriores. No incluyas secretos. La web puede tardar unos minutos en actualizarse.</p>
-<p>Marca «Recordar en esta pestaña» al conectar para recuperar la sesión al recargar. Pulsa Salir antes de dejar el equipo para borrar el token de esta pestaña. El navegador puede restaurar la sesión al recuperar pestañas.</p>
+<p>Al conectar puedes elegir «Recordar en esta pestaña» para recargar o «Recordar en este navegador» para volver a entrar al abrirlo de nuevo. Usa esta última opción solo en tu perfil personal. Salir borra el token guardado. También tendrás que volver a introducirlo si caduca, lo revocas o borras los datos del sitio.</p>
 <p>Al abrir index.html como archivo local, los datos quedan en el navegador. Exporta una copia JSON para trasladarlos. Importar omite duplicados.</p>
 <form method="dialog"><button class="primary push">Cerrar</button></form></dialog>
 <dialog id="auth"><form id="login">
@@ -132,16 +132,21 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 <p>Los cambios serán públicos en quimvp/snipbox y quedarán en el historial.</p>
 <p><a style="color:var(--lit)" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Crea un token de acceso específico</a> para el repositorio snipbox con Contents en Read and write.</p>
 <label>Token de GitHub<input type="password" id="token" autocomplete="off" required></label>
-<label><input id="remember" type="checkbox" autocomplete="off">Recordar en esta pestaña</label>
-<small>Al recargar se reconectará automáticamente. Usa esta opción solo en un equipo de confianza. Otras páginas de quimvp.github.io abiertas en esta pestaña podrían leer el token. Pulsa Salir para borrarlo.</small>
+<label>Duración de la sesión<select id="remember" autocomplete="off">
+<option value="none">No recordar</option>
+<option value="tab">Recordar en esta pestaña</option>
+<option value="browser">Recordar en este navegador</option>
+</select></label>
+<small>Solo en equipos de confianza. Si recuerdas la sesión en el navegador, cualquiera que use este perfil podrá editar. Otras páginas de quimvp.github.io también podrían acceder al token. Pulsa Salir para borrarlo.</small>
 <p id="loginError" role="alert"></p>
+<button id="forget" type="button" hidden>Borrar sesión guardada</button>
 <div class="row"><button id="closeAuth" type="button">Cancelar</button><button class="primary push">Conectar</button></div>
 </form></dialog>
 <script src="markdown.js"></script>
 <div id="notice" role="status" hidden></div>
 <script>
 "use strict";
-const $=id=>document.getElementById(id), appVersion="1.1.1", key="snipbox.v1";
+const $=id=>document.getElementById(id), appVersion="1.1.2", key="snipbox.v1";
 $("version").textContent=$("release").textContent="v"+appVersion;
 // Iconos integrados para trabajar sin conexión.
 const paths={up:"M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6",down:"M12 3v13m-6-6 6 6 6-6M4 15v6h16v-6",plus:"M12 4v16M4 12h16",search:"M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",copy:"M8 8h13v13H8zM4 16H3V3h13v1",edit:"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4",trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"};
@@ -332,7 +337,7 @@ function lock(value){
 }
 async function api(path,method="GET",body){
   const res=await fetch(endpoint+path,{method,headers:{Authorization:"Bearer "+sessionToken,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error"});
-  if(res.status===401)disconnect();
+  if(res.status===401)await disconnect();
   if(!res.ok)throw Error([409,422].includes(res.status)?"Conflicto de versiones. Reconecta antes de guardar.":"GitHub ("+res.status+"). Comprueba el token y los permisos.");
   return res.json();
 }
@@ -350,13 +355,52 @@ async function sync(){
   }
   items=fresh;render();
 }
-// El token se conserva solo en la sesión de esta pestaña y nunca en el catálogo.
+// La credencial persistente y su clave no exportable se guardan en una única transacción.
 const sessionKey="snipbox.github.session";
-function disconnect(){
+function credentialStore(action,record){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("snipbox.credentials",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("credentials");
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      try{
+        const tx=db.transaction("credentials",action==="get"?"readonly":"readwrite");
+        const store=tx.objectStore("credentials");
+        const op=action==="put"?store.put(record,"github"):store[action]("github");
+        tx.oncomplete=()=>resolve(op.result);
+        tx.onabort=()=>reject(tx.error);
+      }catch(err){reject(err)}
+      finally{db.close()}
+    };
+  });
+}
+async function saveCredential(token){
+  const key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(token));
+  await credentialStore("put",{key,iv,data});
+}
+async function readCredential(){
+  const record=await credentialStore("get");
+  if(!record)return "";
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:record.iv},record.key,record.data);
+  return new TextDecoder().decode(plain);
+}
+// Salir elimina los datos locales y avisa a las demás pestañas abiertas.
+const channel=hosted&&typeof BroadcastChannel==="function"?new BroadcastChannel("snipbox.logout"):null;
+function clearSession(){
   try{sessionStorage.removeItem(sessionKey)}catch{notify("No se pudo acceder al almacenamiento de sesión. Cierra la pestaña.")}
-  $("remember").checked=false;
+  $("remember").value="none";
   sessionToken="";$("github").textContent="GitHub";$("status").textContent="GitHub · Solo lectura";
 }
+if(channel)channel.onmessage=()=>clearSession();
+async function disconnect(){
+  clearSession();channel?.postMessage("logout");
+  try{await credentialStore("delete");$("forget").hidden=true}
+  catch{notify("No se pudo borrar el token guardado. Borra los datos del sitio.")}
+}
+$("forget").onclick=()=>{$("auth").close();disconnect()};
 $("github").onclick=()=>{
   if(sessionToken){disconnect();return}
   $("loginError").textContent="";$("auth").showModal();
@@ -372,21 +416,28 @@ async function connect(token,remember,restoring=false){
     const repo=await api("");
     if(!repo.permissions?.push)throw Error("La cuenta no tiene acceso de escritura.");
     await sync();
-    if(remember&&!restoring){
-      try{sessionStorage.setItem(sessionKey,token)}
+    if(!restoring){
+      try{
+        sessionStorage.removeItem(sessionKey);
+        if(remember==="browser")await saveCredential(token);
+        else{
+          await credentialStore("delete");
+          if(remember==="tab")sessionStorage.setItem(sessionKey,token);
+        }
+      }
       catch{notify("Conexión activa. El navegador no permite recordar el token.")}
     }
     $("auth").close();$("github").textContent="Salir";$("status").textContent="GitHub · Edición pública";
   }catch(err){
-    disconnect();$("loginError").textContent=err.message;
-    if(restoring)notify("No se pudo recuperar la sesión. Vuelve a conectar con GitHub.");
+    clearSession();$("loginError").textContent=err.message;
+    if(restoring){$("forget").hidden=false;notify("No se pudo recuperar la sesión. Vuelve a conectar con GitHub.")}
   }
   finally{lock(false)}
 }
 $("login").onsubmit=e=>{
   e.preventDefault();
   const token=$("token").value.trim();$("token").value="";
-  if(token)connect(token,$("remember").checked);
+  if(token)connect(token,$("remember").value);
 };
 // Una operación por fichero. Las importaciones se escriben en serie.
 async function publish(next,target,msg){
@@ -410,7 +461,7 @@ async function publish(next,target,msg){
     items=next;selected=target;render();notify(msg+" · GitHub");return true;
   }catch(err){
     if($("editor").open)$("error").textContent=err.message;
-    else{notify(err.message);try{await sync()}catch{disconnect()}}
+    else{notify(err.message);if(sessionToken)try{await sync()}catch{clearSession()}}
     return false;
   }finally{lock(false)}
 }
@@ -427,10 +478,13 @@ if(hosted){
       const response=await fetch("catalog.json",{cache:"no-store"});
       items=await response.json();render();
     }catch{$("empty").textContent="No se pudo cargar el catálogo. Recarga la página."}
+    // Recupera la sesión elegida y valida el acceso con GitHub antes de habilitar la edición.
+    try{
+      const tab=sessionStorage.getItem(sessionKey);
+      const saved=tab||await readCredential();
+      if(saved)await connect(saved,tab?"tab":"browser",true);
+    }catch{$("forget").hidden=false;notify("No se pudo acceder a las credenciales guardadas.")}
     finally{lock(false)}
-    let saved;
-    try{saved=sessionStorage.getItem(sessionKey)}catch{return}
-    if(saved)await connect(saved,true,true);
   }
   start();
 }else{$("load").className="push";render()}

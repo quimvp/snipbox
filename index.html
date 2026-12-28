@@ -113,7 +113,7 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 <dialog id="editor"><form id="form">
 <h2 id="heading"></h2>
 <label>Título<input id="title" required maxlength="120" autofocus></label>
-<label>Lenguaje<input id="language" list="languages" required maxlength="40" placeholder="JavaScript, Python, X++…"></label>
+<label>Lenguaje<input id="language" list="languages" required maxlength="40" placeholder="ObjectScript (IRIS), JavaScript, X++…"></label>
 <datalist id="languages"></datalist>
 <label>Etiquetas separadas por comas<input id="labels" placeholder="web, utilidades"></label>
 <label>Código<textarea id="body" required spellcheck="false" autocapitalize="off" wrap="off"></textarea></label>
@@ -122,6 +122,7 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 </form></dialog>
 <dialog id="guide"><h2>SNIP//BOX <span id="release"></span></h2>
 <p>Usa Nuevo para guardar código de cualquier lenguaje. Puedes editarlo, copiarlo o marcarlo con la estrella. Los fragmentos se muestran como texto y nunca se ejecutan.</p>
+<p>Para InterSystems IRIS, selecciona «ObjectScript (IRIS)» en Lenguaje. Busca «IRIS» u «ObjectScript» para encontrar tus fragmentos. El visor resalta comandos, funciones, globales y comentarios. El fichero Markdown identifica el bloque como objectscript.</p>
 <p>Pulsa / para buscar en títulos, etiquetas, lenguajes y código. En el editor, Ctrl + Intro guarda el fragmento.</p>
 <p>En Pages, GitHub abre la sesión de edición. Guardar, importar, cambiar favoritos y eliminar modifican los Markdown públicos de snippets/ en main. El historial conserva versiones anteriores. No incluyas secretos. La web puede tardar unos minutos en actualizarse.</p>
 <p>Al conectar puedes elegir «Recordar en esta pestaña» para recargar o «Recordar en este navegador» para volver a entrar al abrirlo de nuevo. Usa esta última opción solo en tu perfil personal. Salir borra el token guardado. También tendrás que volver a introducirlo si caduca, lo revocas o borras los datos del sitio.</p>
@@ -146,7 +147,7 @@ footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pr
 <div id="notice" role="status" hidden></div>
 <script>
 "use strict";
-const $=id=>document.getElementById(id), appVersion="1.1.2", key="snipbox.v1";
+const $=id=>document.getElementById(id), appVersion="1.1.3", key="snipbox.v1";
 $("version").textContent=$("release").textContent="v"+appVersion;
 // Iconos integrados para trabajar sin conexión.
 const paths={up:"M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6",down:"M12 3v13m-6-6 6 6 6-6M4 15v6h16v-6",plus:"M12 4v16M4 12h16",search:"M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",copy:"M8 8h13v13H8zM4 16H3V3h13v1",edit:"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4",trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"};
@@ -227,7 +228,12 @@ function node(tag,text,cls=""){
   const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
 }
 // Resaltado ligero. Todo el código del usuario se inserta como texto.
-function showCode(code){
+const irisLanguage="ObjectScript (IRIS)";
+function showCode(code,lang){
+  const iris=isObjectScript(lang);
+  // ObjectScript de IRIS admite cadenas con comillas dobles escapadas, globales y macros.
+  const irisTokens=/(\/\/.*|;.*|\/\*.*?(?:\*\/|$))|("(?:[^"]|"")*"|\b\d+(?:\.\d+)?\b)|(##(?:class|super|dim|expression)\b|\b(?:class|extends|as|property|parameter|method|classmethod|query|index|relationship|include|import|set|write|read|do|quit|if|else|elseif|for|while|return|try|catch|throw|new|kill|merge|continue|goto|lock|open|close|use|hang|halt|tstart|tcommit|trollback|xecute|zwrite)\b)|([$]{1,3}[%\w.]+|\^%?[\w.]+|%[\w.]+|\b\w+(?=\())/gi;
+  let inComment=false;
   const lines=code.split(/\r?\n/);
   $("count").textContent=lines.length+(lines.length===1?" línea":" líneas");
   $("code").replaceChildren();
@@ -235,7 +241,17 @@ function showCode(code){
   lines.forEach((s,i)=>{
     const line=node("div","","line");line.dataset.n=i+1;
     let start=0;
-    for(const m of s.matchAll(tokens)){
+    // Continúa los comentarios de bloque sin perder el código que siga al cierre.
+    if(inComment){
+      const end=s.indexOf("*/");
+      inComment=end<0;
+      start=inComment?s.length:end+2;
+      line.append(node("span",s.slice(0,start),"comment"));
+    }
+    const pattern=iris?irisTokens:tokens;
+    pattern.lastIndex=start;
+    for(const m of s.matchAll(pattern)){
+      if(iris&&m[1]?.startsWith("/*"))inComment=!m[0].endsWith("*/");
       line.append(s.slice(start,m.index),node("span",m[0],m[1]?"comment":m[2]?"str":m[3]?"kw":"fn"));
       start=m.index+m[0].length;
     }
@@ -247,7 +263,7 @@ function showCode(code){
 const normalize=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function render(){
   const q=normalize($("query").value.trim());
-  const visible=items.filter(x=>(!favorites||x.fav)&&normalize([x.title,x.lang,x.tags,x.code].join(" ")).includes(q));
+  const visible=items.filter(x=>(!favorites||x.fav)&&normalize([x.title,x.lang,x.tags,x.code,isObjectScript(x.lang)?irisLanguage:""].join(" ")).includes(q));
   if(!visible.includes(selected))selected=visible[0];
   $("all").setAttribute("aria-pressed",!favorites);$("stars").setAttribute("aria-pressed",favorites);
   $("all").lastElementChild.textContent=items.length;
@@ -256,7 +272,7 @@ function render(){
   for(const x of visible){
     const btn=node("button","","entry"), label=node("span",x.title);
     label.append(node("small",x.lang));btn.title=x.title;
-    const short=({JavaScript:"JS",Python:"PY",PowerShell:"PS",TypeScript:"TS"})[x.lang];
+    const short=isObjectScript(x.lang)?"OBJ":({JavaScript:"JS",Python:"PY",PowerShell:"PS",TypeScript:"TS"})[x.lang];
     btn.append(node("b",typeof short==="string"?short:x.lang.slice(0,3).toUpperCase()),label);
     if(x.fav)btn.append(node("i","★","push star"));
     btn.setAttribute("aria-current",x===selected);
@@ -268,7 +284,7 @@ function render(){
   $("name").textContent=selected.title;$("lang").textContent=selected.lang;
   $("fav").textContent=selected.fav?"★":"☆";$("fav").setAttribute("aria-pressed",selected.fav);
   $("tags").replaceChildren(...selected.tags.split(",").map(t=>t.trim()).filter(Boolean).map(t=>node("span","#"+t)));
-  showCode(selected.code);
+  showCode(selected.code,selected.lang);
 }
 $("query").oninput=render;
 $("all").onclick=()=>{favorites=false;render()};
@@ -279,7 +295,8 @@ $("help").onclick=()=>$("guide").showModal();
 // Edición sin alterar el original hasta que se guarda.
 function openEditor(x){
   editing=x;$("heading").textContent=x?"Editar fragmento":"Nuevo fragmento";
-  $("languages").replaceChildren(...[...new Set([...examples,...items].map(i=>i.lang))].map(l=>node("option",l)));
+  // Ofrece IRIS también en colecciones sin ejemplos de ObjectScript.
+  $("languages").replaceChildren(...[...new Set([irisLanguage,...[...examples,...items].map(i=>i.lang)])].map(l=>node("option",l)));
   $("title").value=x?.title??"";$("language").value=x?.lang??"";$("labels").value=x?.tags??"";$("body").value=x?.code??"";
   $("error").textContent="";$("editor").showModal();
 }

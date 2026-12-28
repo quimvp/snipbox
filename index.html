@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnipBox · Gestor de fragmentos</title>
+<style>
+/* Pantalla de fósforo verde y marco de terminal */
+:root{color-scheme:dark;--lit:#83ff9c;--fg:#c2ffd0;--muted:#81b993;--line:#29563c;--bg:#06120d;--sel:#123c24;font:15px Consolas,"Courier New",monospace;color:var(--fg)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#0a281a,transparent 68%),#030b07;display:grid;place-items:center;min-height:100dvh;padding:3vw}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,#0001 2px 3px)}
+main{width:min(1360px,94vw);height:clamp(620px,88dvh,1020px);background:var(--bg);border:1px solid #49885b;box-shadow:0 0 0 5px #071a10,0 0 0 6px #193c26,0 22px 70px #0009;display:flex;flex-direction:column}
+header,footer,nav,.row,.tools,.meta,.search{display:flex;align-items:center;gap:12px}
+header,footer{background:#0b2116;padding:18px 24px;border-bottom:1px solid var(--line)}
+.logo{width:44px;color:var(--lit);filter:drop-shadow(0 0 5px #66ff883d)}
+h1{font:bold 28px Consolas,monospace;letter-spacing:1px;margin:0;color:var(--lit);text-shadow:0 0 12px #61ff8055}
+h1 span{color:#518f60}
+.push{margin-left:auto}
+button,input,textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:3px;padding:10px 13px;min-width:0}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-size:14px}
+button:hover{background:#17452a;color:var(--lit);border-color:#64c480}
+button:focus-visible,input:focus,textarea:focus{outline:2px solid var(--lit);outline-offset:-2px}
+.primary,.primary:hover{color:#042610;background:var(--lit);border-color:var(--lit);font-weight:bold}
+.primary:hover{background:#b4ffbc}
+svg{width:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.workspace{display:grid;grid-template-columns:clamp(310px,29%,390px) 1fr;flex:1;min-height:0}
+aside,article{display:flex;flex-direction:column;min-width:0;min-height:0}
+aside{border-right:1px solid var(--line);background:#091a11}
+.search{margin:20px 18px 12px;border:1px solid var(--line);padding:0 11px;background:var(--bg);color:var(--muted);gap:8px}
+.search input{width:100%;border:none;padding:12px 0;color:var(--fg);font-size:14px;outline:none}
+.search:focus-within{border-color:var(--lit)}
+::placeholder{color:#7da48a}
+kbd{border:1px solid var(--line);padding:1px 5px;border-radius:3px;font:12px monospace}
+nav{padding:0 18px;gap:18px;border-bottom:1px solid var(--line)}
+nav button{padding:12px 0;border:none;color:var(--muted);border-bottom:2px solid transparent;border-radius:0}
+nav [aria-pressed=true]{color:var(--lit);border-color:var(--lit)}
+#list,.source{overflow:auto;scrollbar-color:#316743 transparent;flex:1}
+.entry{width:100%;padding:17px 18px;text-align:left;justify-content:flex-start;border:0;border-bottom:1px solid #183624;border-radius:0;gap:12px}
+.entry[aria-current=true]{background:var(--sel);box-shadow:inset 3px 0 var(--lit);color:var(--lit)}
+.entry b{font-size:13px;width:36px;height:36px;border:1px solid #39734b;display:grid;place-items:center;color:var(--lit);flex:none}
+.entry span{overflow:hidden;text-overflow:ellipsis}
+small{display:block;color:var(--muted);font-size:12px;margin-top:6px}
+.star{color:var(--lit);font-size:20px}
+.detail{padding:24px 28px 20px}
+.meta,footer{font-size:12px;color:var(--muted)}
+.meta{letter-spacing:1px;text-transform:uppercase;flex-wrap:wrap}
+.meta strong{color:var(--lit)}
+h2{font-size:24px;margin:12px 0;overflow-wrap:anywhere;letter-spacing:-.6px}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.tags span{font-size:13px;color:#99e7ae;background:#102e1d;padding:4px 8px;overflow-wrap:anywhere}
+.tools{background:#0e2418;padding:8px 22px;border-block:1px solid var(--line);gap:8px;font-size:13px;color:var(--muted)}
+.tools button{padding:7px 10px;color:var(--fg)}
+.tools .copy{color:var(--lit);border-color:#468957}
+.source{background:#040f09;padding:20px 0}
+pre{margin:0;font:15px/1.72 Consolas,monospace;tab-size:4;width:max-content;min-width:100%}
+.line:hover{background:#10291b}
+.line:before{content:attr(data-n);display:inline-block;width:3em;text-align:right;padding-right:16px;margin-right:20px;border-right:1px solid #193823;color:#639873;user-select:none}
+.kw{color:#63ffaa;font-weight:bold}.str{color:#d1f997}.comment{color:#78ae87;font-style:italic}.fn{color:#83e5cf}
+footer{border:0;border-top:1px solid var(--line);padding:10px 20px;gap:9px}
+.led{background:var(--lit);width:7px;height:7px;box-shadow:0 0 8px #61ff80}
+footer button{padding:3px 7px;font-size:12px}
+.empty{margin:auto;padding:28px;color:var(--muted);line-height:1.6}
+dialog{background:#091a11;color:var(--fg);border:1px solid #549f67;width:min(720px,94vw);padding:24px}
+dialog::backdrop{background:#000b}
+dialog h2{margin-top:0}
+label{display:block;margin-bottom:14px;color:var(--muted);font-size:14px}
+label input,textarea{display:block;width:100%;margin-top:6px;background:#040f09;color:var(--fg)}
+textarea{height:36dvh;resize:vertical;white-space:pre;tab-size:4;line-height:1.5}
+#notice{position:fixed;bottom:8%;background:var(--lit);color:#08210e;padding:12px 18px;max-width:90vw}
+[hidden]{display:none!important}
+@media(max-width:850px){
+body{padding:0}main{width:100%;height:100dvh;box-shadow:none}
+header{padding:12px;gap:6px}header button{padding:9px}header button span,.wide{display:none}
+h1{font-size:20px}.logo{width:30px}
+.workspace{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+aside{border-right:none}.search{margin:10px 12px 0}nav button{padding:8px 0}
+#list{display:flex;flex:auto;border-bottom:1px solid var(--line)}.entry{width:auto;max-width:240px;flex:none;padding:10px}
+.detail{padding:12px}h2{font-size:19px;margin:6px 0}.tools{padding:6px;gap:4px}.tools button{padding:6px}
+footer{padding:8px}.line:before{width:2em;padding-right:8px;margin-right:10px}pre{font-size:13px}
+.empty{padding:10px}.row{gap:6px;flex-wrap:wrap}
+}
+@media(max-width:480px){header{padding:9px 5px;gap:4px}header button{padding:7px 5px;font-size:12px}h1{font-size:16px}.logo{width:24px}footer{font-size:10px}}
+</style>
+<main>
+<header>
+<svg class="logo" viewBox="0 0 13 11" aria-hidden="true"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2 0h1v1H2zM10 0h1v1h-1zM3 1h1v1H3zM9 1h1v1H9zM2 3h2V2h5v1h2v1h1v1h1v4h-1V6h-1v3H9V8H4v1H2V6H1v3H0V5h1V4h1zM3 5v1h2V5zM8 5v1h2V5zM3 9h2v1H3zM8 9h2v1H8z"/></svg>
+<h1>SNIP<span>//</span>BOX</h1>
+<button id="github" class="push" hidden>GitHub</button>
+<button id="load" title="Importar JSON" data-icon="up"><span>Importar</span></button>
+<input type="file" id="file" hidden accept=".json,application/json">
+<button id="save" title="Exportar JSON" data-icon="down"><span>Exportar</span></button>
+<button id="add" class="primary" data-icon="plus">Nuevo<span>snippet</span></button>
+</header>
+<div class="workspace">
+<aside>
+<div class="search" data-icon="search"><input id="query" type="search" placeholder="Buscar fragmentos…" aria-label="Buscar fragmentos"><kbd>/</kbd></div>
+<nav><button id="all" aria-pressed="true">Todos <span></span></button><button id="stars" aria-pressed="false">Favoritos <span></span></button></nav>
+<div id="list"></div>
+</aside>
+<article id="view">
+<div class="detail">
+<div class="meta"><strong id="lang"></strong><span> / </span><span id="count"></span><button class="push star" id="fav" title="Cambiar favorito">☆</button></div>
+<h2 id="name"></h2><div class="tags" id="tags"></div>
+</div>
+<div class="tools"><span class="wide">&gt;_ CÓDIGO</span><button class="push copy" id="copy" data-icon="copy">Copiar</button><button id="edit" data-icon="edit">Editar</button><button id="remove" title="Eliminar fragmento" data-icon="trash"></button></div>
+<div class="source" tabindex="0"><pre id="code"></pre></div>
+</article>
+<div class="empty" id="empty" hidden></div>
+</div>
+<footer><span class="led"></span><span id="status">Guardado local</span><span class="push wide">UTF-8</span><span id="version"></span><button id="help">? Ayuda</button></footer>
+</main>
+<dialog id="editor"><form id="form">
+<h2 id="heading"></h2>
+<label>Título<input id="title" required maxlength="120" autofocus></label>
+<label>Lenguaje<input id="language" list="languages" required maxlength="40" placeholder="JavaScript, Python, X++…"></label>
+<datalist id="languages"></datalist>
+<label>Etiquetas separadas por comas<input id="labels" placeholder="web, utilidades"></label>
+<label>Código<textarea id="body" required spellcheck="false" autocapitalize="off" wrap="off"></textarea></label>
+<p id="error" role="alert"></p>
+<div class="row"><button type="button" class="push" id="cancel">Cancelar</button><button class="primary">Guardar</button></div>
+</form></dialog>
+<dialog id="guide"><h2>SNIP//BOX <span id="release"></span></h2>
+<p>Usa Nuevo para guardar código de cualquier lenguaje. Puedes editarlo, copiarlo o marcarlo con la estrella. Los fragmentos se muestran como texto y nunca se ejecutan.</p>
+<p>Pulsa / para buscar en títulos, etiquetas, lenguajes y código. En el editor, Ctrl + Intro guarda el fragmento.</p>
+<p>En Pages, GitHub abre la sesión de edición. Guardar, importar, cambiar favoritos y eliminar modifican los Markdown públicos de snippets/ en main. El historial conserva versiones anteriores. No incluyas secretos. La web puede tardar unos minutos en actualizarse.</p>
+<p>Al abrir index.html como archivo local, los datos quedan en el navegador. Exporta una copia JSON para trasladarlos. Importar omite duplicados.</p>
+<form method="dialog"><button class="primary push">Cerrar</button></form></dialog>
+<dialog id="auth"><form id="login">
+<h2>Editar en GitHub</h2>
+<p>Los cambios serán públicos en quimvp/snipbox y quedarán en el historial.</p>
+<p><a style="color:var(--lit)" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Crea un token de acceso específico</a> para el repositorio snipbox con Contents en Read and write. Solo se usa en memoria hasta desconectar o recargar.</p>
+<label>Token de GitHub<input type="password" id="token" autocomplete="off" required></label>
+<p id="loginError" role="alert"></p>
+<div class="row"><button id="closeAuth" type="button">Cancelar</button><button class="primary push">Conectar</button></div>
+</form></dialog>
+<script src="markdown.js"></script>
+<div id="notice" role="status" hidden></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), appVersion="1.1.0", key="snipbox.v1";
+$("version").textContent=$("release").textContent="v"+appVersion;
+// Iconos integrados para trabajar sin conexión.
+const paths={up:"M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6",down:"M12 3v13m-6-6 6 6 6-6M4 15v6h16v-6",plus:"M12 4v16M4 12h16",search:"M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",copy:"M8 8h13v13H8zM4 16H3V3h13v1",edit:"M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4",trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"};
+document.querySelectorAll("[data-icon]").forEach(el=>el.insertAdjacentHTML("afterbegin",'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[el.dataset.icon]+'"/></svg>'));
+// Ejemplos iniciales. Una colección vacía se conserva al volver a abrir.
+const examples=[
+["Debounce de funciones","JavaScript","utilidades, eventos, rendimiento",`// Espera a que termine la secuencia de eventos
+function debounce(fn, delay = 300) {
+  let timer;
+
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      fn.apply(this, args);
+    }, delay);
+  };
+}
+
+// Ejemplo de uso
+const buscar = debounce((texto) => {
+  console.log("Buscando:", texto);
+}, 500);
+
+buscar("Hola mundo");`,true],
+["Leer un archivo JSON","Python","archivos, json",`import json
+from pathlib import Path
+
+def leer_json(ruta):
+    texto = Path(ruta).read_text(encoding="utf-8")
+    return json.loads(texto)`],
+["Ventas por cliente","SQL","ventas, informes",`SELECT cliente, SUM(importe) AS total
+FROM ventas
+GROUP BY cliente
+ORDER BY total DESC;`,true],
+["Centrar con Grid","CSS","diseño, grid",`.contenedor {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}`],
+["Consultar un cliente","X++","axapta, clientes",`CustTable cliente;
+select firstOnly cliente
+    where cliente.AccountNum == "1000";
+
+if (cliente) {
+    info(cliente.AccountNum);
+}`],
+["Listar archivos grandes","PowerShell","archivos, disco",`Get-ChildItem -File -Recurse |
+    Sort-Object Length -Descending |
+    Select-Object -First 10 Name, Length`],
+["Eliminar duplicados","JavaScript","arrays",`const unicos = valores => [...new Set(valores)];`]
+].map(([title,lang,tags,code,fav=false])=>({title,lang,tags,code,fav}));
+let items=examples, selected, editing, favorites=false, timeout, readable=true;
+function notify(msg){
+  clearTimeout(timeout); $("notice").textContent=msg; $("notice").hidden=false;
+  timeout=setTimeout(()=>$("notice").hidden=true,3200);
+}
+// Validación común para copias y almacenamiento del navegador.
+function decode(raw){
+  const data=JSON.parse(raw);
+  if(!Array.isArray(data))throw Error();
+  return data.map(({title,lang,tags,code,fav})=>{
+    if(![title,lang,code].every(v=>typeof v==="string"&&v.trim())||typeof tags!=="string"||typeof fav!=="boolean")throw Error();
+    return {title,lang,tags,code,fav};
+  });
+}
+const hosted=location.protocol!=="file:";
+if(!hosted)try{const raw=localStorage.getItem(key);if(raw!==null)items=decode(raw)}
+catch{readable=false;$("status").textContent="Solo en memoria · Exporta tus cambios"}
+async function commit(next,target,msg){
+  if(hosted)return publish(next,target,msg);
+  if(readable){
+    try{localStorage.setItem(key,JSON.stringify(next))}
+    catch{const error="No se pudo guardar. Comprueba el espacio disponible.";if($("editor").open)$("error").textContent=error;else notify(error);return false}
+  }
+  items=next;selected=target;render();notify(readable?msg:"Solo en memoria. Exporta una copia.");return true;
+}
+function node(tag,text,cls=""){
+  const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
+}
+// Resaltado ligero. Todo el código del usuario se inserta como texto.
+function showCode(code){
+  const lines=code.split(/\r?\n/);
+  $("count").textContent=lines.length+(lines.length===1?" línea":" líneas");
+  $("code").replaceChildren();
+  const tokens=/(\/\/.*|^\s*(?:#|--).*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\b)|(\b(?:function|return|let|const|var|if|else|new|this|from|import|def|select|where|as|order|by|group|desc|firstOnly)\b)|(\b\w+(?=\())/gi;
+  lines.forEach((s,i)=>{
+    const line=node("div","","line");line.dataset.n=i+1;
+    let start=0;
+    for(const m of s.matchAll(tokens)){
+      line.append(s.slice(start,m.index),node("span",m[0],m[1]?"comment":m[2]?"str":m[3]?"kw":"fn"));
+      start=m.index+m[0].length;
+    }
+    line.append(s.slice(start));$("code").append(line);
+  });
+  $("code").parentElement.scrollTo(0,0);
+}
+// La selección siempre pertenece al filtro activo.
+const normalize=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function render(){
+  const q=normalize($("query").value.trim());
+  const visible=items.filter(x=>(!favorites||x.fav)&&normalize([x.title,x.lang,x.tags,x.code].join(" ")).includes(q));
+  if(!visible.includes(selected))selected=visible[0];
+  $("all").setAttribute("aria-pressed",!favorites);$("stars").setAttribute("aria-pressed",favorites);
+  $("all").lastElementChild.textContent=items.length;
+  $("stars").lastElementChild.textContent=items.filter(x=>x.fav).length;
+  $("list").replaceChildren();
+  for(const x of visible){
+    const btn=node("button","","entry"), label=node("span",x.title);
+    label.append(node("small",x.lang));btn.title=x.title;
+    const short=({JavaScript:"JS",Python:"PY",PowerShell:"PS",TypeScript:"TS"})[x.lang];
+    btn.append(node("b",typeof short==="string"?short:x.lang.slice(0,3).toUpperCase()),label);
+    if(x.fav)btn.append(node("i","★","push star"));
+    btn.setAttribute("aria-current",x===selected);
+    btn.onclick=()=>{selected=x;render();$("list").querySelector('[aria-current=true]').focus({preventScroll:true})};
+    $("list").append(btn);
+  }
+  $("view").hidden=!selected;$("empty").hidden=!!selected;
+  if(!selected){$("empty").textContent=q?"Sin resultados. Prueba otra búsqueda.":favorites?"Marca un fragmento con ★ para verlo aquí.":"Crea tu primer fragmento con Nuevo.";return}
+  $("name").textContent=selected.title;$("lang").textContent=selected.lang;
+  $("fav").textContent=selected.fav?"★":"☆";$("fav").setAttribute("aria-pressed",selected.fav);
+  $("tags").replaceChildren(...selected.tags.split(",").map(t=>t.trim()).filter(Boolean).map(t=>node("span","#"+t)));
+  showCode(selected.code);
+}
+$("query").oninput=render;
+$("all").onclick=()=>{favorites=false;render()};
+$("stars").onclick=()=>{favorites=true;render()};
+$("fav").onclick=()=>{const x={...selected,fav:!selected.fav};commit(items.map(i=>i===selected?x:i),x,x.fav?"Añadido a favoritos":"Quitado de favoritos")};
+$("remove").onclick=()=>{if(confirm("¿Eliminar «"+selected.title+"»?"))commit(items.filter(x=>x!==selected),null,"Fragmento eliminado")};
+$("help").onclick=()=>$("guide").showModal();
+// Edición sin alterar el original hasta que se guarda.
+function openEditor(x){
+  editing=x;$("heading").textContent=x?"Editar fragmento":"Nuevo fragmento";
+  $("languages").replaceChildren(...[...new Set([...examples,...items].map(i=>i.lang))].map(l=>node("option",l)));
+  $("title").value=x?.title??"";$("language").value=x?.lang??"";$("labels").value=x?.tags??"";$("body").value=x?.code??"";
+  $("error").textContent="";$("editor").showModal();
+}
+$("add").onclick=()=>openEditor(null);$("edit").onclick=()=>openEditor(selected);
+$("cancel").onclick=()=>$("editor").close();
+$("form").onsubmit=async e=>{
+  e.preventDefault();
+  const x={title:$("title").value.trim(),lang:$("language").value.trim(),tags:$("labels").value.trim(),code:$("body").value,fav:editing?.fav??false};
+  if(!x.title||!x.lang||!x.code.trim()){$("error").textContent="Completa el título, el lenguaje y el código.";return}
+  $("query").value="";if(!editing)favorites=false;
+  if(editing&&hosted)Object.assign(x,{path:editing.path,sha:editing.sha});
+  if(await commit(editing?items.map(i=>i===editing?x:i):[x,...items],x,"Fragmento guardado")){
+    $("editor").close();$("list").querySelector('[aria-current=true]').scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+};
+document.addEventListener("keydown",e=>{
+  if($("editor").open){if((e.ctrlKey||e.metaKey)&&e.key==="Enter")$("form").requestSubmit();return}
+  if(e.key==="/"&&!$("guide").open&&e.target!==$("query")){e.preventDefault();$("query").focus()}
+});
+// Portapapeles y copia alternativa para navegadores con permisos limitados.
+$("copy").onclick=async()=>{
+  const code=selected.code;
+  try{await navigator.clipboard.writeText(code)}
+  catch{
+    const temp=node("textarea",code);document.body.append(temp);temp.select();
+    try{if(!document.execCommand("copy"))throw Error()}
+    catch{prompt("Copia el código manualmente",code);return}finally{temp.remove()}
+  }
+  notify("Código copiado");
+};
+// Intercambio de colecciones sin sobrescribir fragmentos existentes.
+$("save").onclick=()=>{
+  const a=node("a","");a.href=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:"application/json"}));
+  a.download="SnipBox.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;e.target.value="";
+  try{
+    const incoming=decode(await file.text());
+    const signature=x=>JSON.stringify([x.title,x.lang,x.tags,x.code]),seen=new Set(items.map(signature));
+    const added=incoming.filter(x=>{const s=signature(x);if(seen.has(s))return false;seen.add(s);return true});
+    if(!added.length)return notify("No hay fragmentos nuevos");
+    favorites=false;$("query").value="";
+    if(hosted&&!confirm("¿Publicar "+added.length+" fragmentos en GitHub?"))return;
+    if(await commit([...added,...items],added[0],"Fragmentos importados: "+added.length))$("list").scrollTo(0,0);
+  }catch{notify("El archivo no es una copia válida de SnipBox")}
+};
+// Lectura pública desde el catálogo que Pages genera en cada publicación.
+const endpoint="https://api.github.com/repos/quimvp/snipbox";
+let sessionToken="",busy=false;
+function lock(value){
+  busy=value;
+  for(const el of document.querySelectorAll("main, #editor form, #login"))el.inert=value;
+}
+async function api(path,method="GET",body){
+  const res=await fetch(endpoint+path,{method,headers:{Authorization:"Bearer "+sessionToken,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error"});
+  if(!res.ok)throw Error([409,422].includes(res.status)?"Conflicto de versiones. Reconecta antes de guardar.":"GitHub ("+res.status+"). Comprueba el token y los permisos.");
+  return res.json();
+}
+// Al conectar, lee la versión actual y los SHA para evitar sobrescribir cambios ajenos.
+async function sync(){
+  const files=await api("/contents/snippets?ref=main");
+  if(files.length>=1000)throw Error("La carpeta ha alcanzado el límite de lectura de la API.");
+  const fresh=[];
+  for(const f of files.filter(f=>f.type==="file"&&f.name.endsWith(".md"))){
+    const cached=items.find(x=>x.sha===f.sha&&x.path===f.path);
+    if(cached){fresh.push(cached);continue}
+    const blob=await api("/git/blobs/"+f.sha);
+    const md=new TextDecoder().decode(Uint8Array.from(atob(blob.content),c=>c.charCodeAt(0)));
+    fresh.push({...parseMarkdown(md),path:f.path,sha:f.sha});
+  }
+  items=fresh;render();
+}
+function disconnect(){
+  sessionToken="";$("github").textContent="GitHub";$("status").textContent="GitHub · Solo lectura";
+}
+$("github").onclick=()=>{
+  if(sessionToken){disconnect();return}
+  $("loginError").textContent="";$("auth").showModal();
+};
+$("auth").onclose=()=>$("token").value="";
+$("closeAuth").onclick=()=>$("auth").close();
+for(const id of ["editor","auth"])$(id).oncancel=e=>{if(busy)e.preventDefault()};
+$("login").onsubmit=async e=>{
+  e.preventDefault();lock(true);sessionToken=$("token").value.trim();$("token").value="";
+  $("loginError").textContent="Conectando…";
+  try{
+    const repo=await api("");
+    if(!repo.permissions?.push)throw Error("La cuenta no tiene acceso de escritura.");
+    await sync();$("auth").close();$("github").textContent="Salir";$("status").textContent="GitHub · Edición pública";
+  }catch(err){disconnect();$("loginError").textContent=err.message}
+  finally{lock(false)}
+};
+// Una operación por fichero. Las importaciones se escriben en serie.
+async function publish(next,target,msg){
+  if(busy||!sessionToken)return false;
+  lock(true);
+  try{
+    const changed=next.filter(x=>!items.includes(x));
+    const removed=items.filter(x=>!next.some(y=>y.path===x.path));
+    for(const x of [...changed,...removed]){
+      const deleting=removed.includes(x);
+      if(!x.path)x.path="snippets/"+(normalize(x.title).replace(/[^a-z0-9]+/g,"-").slice(0,55)||"snippet")+"-"+crypto.randomUUID()+".md";
+      const body={branch:"main",message:(deleting?"Eliminar ":"Guardar ")+x.title,sha:x.sha};
+      if(!deleting){
+        const bytes=new TextEncoder().encode(toMarkdown(x));
+        let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);
+        body.content=btoa(binary);
+      }
+      const result=await api("/contents/snippets/"+encodeURIComponent(x.path.slice(9)),deleting?"DELETE":"PUT",body);
+      if(!deleting)x.sha=result.content.sha;
+    }
+    items=next;selected=target;render();notify(msg+" · GitHub");return true;
+  }catch(err){
+    if($("editor").open)$("error").textContent=err.message;
+    else{notify(err.message);try{await sync()}catch{disconnect()}}
+    return false;
+  }finally{lock(false)}
+}
+if(hosted){
+  items=[];disconnect();$("github").hidden=false;
+  for(const id of ["add","edit","fav","remove","load"])$(id).addEventListener("click",e=>{
+    if(!sessionToken){e.stopImmediatePropagation();$("github").click()}
+  },true);
+  $("empty").hidden=false;$("empty").textContent="Cargando…";$("view").hidden=true;
+  fetch("catalog.json",{cache:"no-store"}).then(r=>r.json()).then(data=>{
+    if(!sessionToken){items=data;render()}
+  }).catch(()=>{$("empty").textContent="No se pudo cargar el catálogo. Recarga la página."});
+}else{$("load").className="push";render()}
+</script>
+</html>
